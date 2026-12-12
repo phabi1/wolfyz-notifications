@@ -1,0 +1,9 @@
+parameters:
+    level: 6
+    paths:
+        - src
+    bootstrapFiles:
+        - phpstan-bootstrap.php
+    # Its value depends on the environment: don't let PHPStan assume it.
+    dynamicConstantNames:
+        - APP_ENV

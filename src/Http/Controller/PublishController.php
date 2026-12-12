@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Http\Controller;
+
+use App\Application;
+use App\Http\ApiException;
+use App\Http\Kernel;
+use App\Mail\Email;
+use App\Security\AccessKey;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+final class PublishController
+{
+    public function __construct(private Application $app)
+    {
+    }
+
+    /**
+     * 201 when published, 200 when the idempotency key was already used
+     * ("duplicate": true, nothing published again).
+     */
+    public function publish(Request $request, AccessKey $key): Response
+    {
+        try {
+            $input = json_decode($request->getContent(), true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw ApiException::badRequest('InvalidJson', 'The body must be a JSON object');
+        }
+        if (!is_array($input) || ($input !== [] && array_is_list($input))) {
+            throw ApiException::badRequest('InvalidJson', 'The body must be a JSON object');
+        }
+
+        $result = $this->app->publisher()->publish($key, $input);
+
+        return Kernel::json([
+            'success' => true,
+            'id' => $result['notification']->uuid,
+            'duplicate' => $result['duplicate'],
+            'in_app' => $result['notification']->userId !== null,
+            'emails' => array_map(static fn (Email $email) => $email->toStatus(), $result['emails']),
+        ], $result['duplicate'] ? 200 : 201);
+    }
+
+    /**
+     * Notifications of the key only.
+     */
+    public function show(AccessKey $key, string $uuid): Response
+    {
+        $notification = $this->app->notifications()->findByUuid($uuid);
+        if ($notification === null || $notification->accessKeyId !== $key->id) {
+            throw ApiException::notFound('No such notification');
+        }
+
+        return Kernel::json([
+            'success' => true,
+            'id' => $notification->uuid,
+            'type' => $notification->type,
+            'user' => $notification->userId,
+            'read_at' => $notification->readAt?->format(DATE_ATOM),
+            'created_at' => $notification->createdAt->format(DATE_ATOM),
+            'emails' => array_map(
+                static fn (Email $email) => $email->toStatus(),
+                $this->app->emails()->forNotification($notification->id),
+            ),
+        ]);
+    }
+}

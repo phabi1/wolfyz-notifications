@@ -1,0 +1,47 @@
+<?php
+
+// Copy to parameters.production.php on the server and fill in the values.
+// The deploy never overwrites this file.
+
+return [
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'username' => '',
+        'password' => '',
+        'name' => '',
+    ],
+    'security' => [
+        'max_expires' => 900,
+        'jwt' => [
+            // Same issuer as the API (security.firewall.strategies.jwt.issuer)
+            'issuer' => 'https://auth.example.com',
+            'jwks_uri' => null,
+            'scope' => 'api',
+        ],
+    ],
+    'mail' => [
+        'from' => [
+            'email' => 'no-reply@example.com',
+            'name' => 'Roller les Loups',
+        ],
+        'transport' => 'smtp',
+        'smtp' => [
+            'host' => '',
+            'port' => 587,
+            'username' => '',
+            'password' => '',
+            'encryption' => 'tls',
+        ],
+        'max_attachments_size' => 10 * 1024 * 1024,
+        'max_attempts' => 6,
+    ],
+    'http' => [
+        // Origin of the club application
+        'cors_allowed_origins' => ['https://club.example.com'],
+    ],
+    'storage' => [
+        'path' => APP_DIR . '/storage',
+    ],
+    'debug' => false,
+];
