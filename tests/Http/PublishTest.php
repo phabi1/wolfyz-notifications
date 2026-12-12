@@ -172,6 +172,35 @@ final class PublishTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
     }
 
+    public function testThePublisherDeletesItsNotification(): void
+    {
+        $json = $this->publish([
+            'type' => 't',
+            'permission' => 'membership.request.edit',
+            'title' => 'Bientôt supprimée',
+            'email' => ['to' => 'a@example.com', 'subject' => 'S', 'text' => 'x'],
+        ]);
+        $staff = ['permissions' => ['membership.request.edit']];
+        $this->asUser('staff-1', 'POST', '/me/notifications/' . $json['id'] . '/read', $staff);
+
+        // Another key: as if it did not exist
+        self::assertSame(404, $this->signed('DELETE', '/notifications/' . $json['id'], $this->key('other'))->getStatusCode());
+
+        $response = $this->signed('DELETE', '/notifications/' . $json['id'], $this->key());
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['success' => true, 'deleted' => true, 'cancelled_emails' => 1], self::json($response));
+
+        self::assertSame([], self::json($this->asUser('staff-2', 'GET', '/me/notifications', $staff))['items']);
+        self::assertSame(404, $this->signed('GET', '/notifications/' . $json['id'], $this->key())->getStatusCode());
+        self::assertSame(404, $this->signed('DELETE', '/notifications/' . $json['id'], $this->key())->getStatusCode());
+        foreach (['notifications_email', 'notifications_receipt', 'notifications_notification'] as $table) {
+            self::assertSame(0, (int) $this->db->fetchOne("SELECT COUNT(*) AS n FROM $table")['n'], $table);
+        }
+        // The cancelled email is not sent
+        $this->app->mailWorker()->run();
+        self::assertSame([], $this->transport->sent);
+    }
+
     public function testHealthAndUnknownRoutes(): void
     {
         self::assertSame(200, $this->send('GET', '/health')->getStatusCode());

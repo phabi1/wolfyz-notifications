@@ -22,6 +22,7 @@ Responses are JSON. Errors:
 |---------|-------------|
 | `POST /notifications` | publish (body below); `201`, or `200` with `"duplicate": true` when the idempotency key was already used |
 | `GET /notifications/{id}` | notification and status of its emails (notifications of the key only) |
+| `DELETE /notifications/{id}` | delete it: out of every inbox, emails not sent yet are cancelled (`cancelled_emails`); notifications of the key only |
 
 ```json
 {

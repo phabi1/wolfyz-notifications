@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Publishers (signed request, App\Security\Signer):
  *   POST   /notifications                    publish (App\Notification\Publisher)
  *   GET    /notifications/{id}               notification and email status
+ *   DELETE /notifications/{id}               delete it (and its unsent emails)
  *
  * Users (access token of the auth server):
  *   GET    /me/notifications                 inbox (?limit, before, unread=1)
@@ -97,9 +98,11 @@ final class Kernel
             return (new PublishController($this->app))->publish($request, $this->app->authenticator()->authenticate($request));
         }
         if (preg_match('#^/notifications/(' . self::UUID . ')$#', $path, $m)) {
-            self::allow($method, ['GET']);
+            self::allow($method, ['GET', 'DELETE']);
+            $key = $this->app->authenticator()->authenticate($request);
+            $controller = new PublishController($this->app);
 
-            return (new PublishController($this->app))->show($this->app->authenticator()->authenticate($request), $m[1]);
+            return $method === 'DELETE' ? $controller->delete($key, $m[1]) : $controller->show($key, $m[1]);
         }
 
         if (str_starts_with($path . '/', '/me/notifications/')) {

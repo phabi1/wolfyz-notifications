@@ -47,10 +47,7 @@ final class PublishController
      */
     public function show(AccessKey $key, string $uuid): Response
     {
-        $notification = $this->app->notifications()->findByUuid($uuid);
-        if ($notification === null || $notification->accessKeyId !== $key->id) {
-            throw ApiException::notFound('No such notification');
-        }
+        $notification = $this->find($key, $uuid);
 
         return Kernel::json([
             'success' => true,
@@ -65,5 +62,34 @@ final class PublishController
                 $this->app->emails()->forNotification($notification->id),
             ),
         ]);
+    }
+
+    /**
+     * Deletes a notification of the key: out of every inbox, with its emails
+     * not sent yet (cancelled) and the read states of its users.
+     */
+    public function delete(AccessKey $key, string $uuid): Response
+    {
+        $notification = $this->find($key, $uuid);
+        $cancelled = count(array_filter(
+            $this->app->emails()->forNotification($notification->id),
+            static fn (Email $email) => in_array($email->status, [Email::PENDING, Email::SENDING], true),
+        ));
+        $this->app->notifications()->deleteNotification($notification);
+
+        return Kernel::json(['success' => true, 'deleted' => true, 'cancelled_emails' => $cancelled]);
+    }
+
+    /**
+     * Notifications of the key only: another key gets a 404.
+     */
+    private function find(AccessKey $key, string $uuid): \App\Notification\Notification
+    {
+        $notification = $this->app->notifications()->findByUuid($uuid);
+        if ($notification === null || $notification->accessKeyId !== $key->id) {
+            throw ApiException::notFound('No such notification');
+        }
+
+        return $notification;
     }
 }

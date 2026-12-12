@@ -204,6 +204,14 @@ final class NotificationRepository
     }
 
     /**
+     * Deletes the notification, its emails (sent or not) and receipts.
+     */
+    public function deleteNotification(Notification $notification): void
+    {
+        $this->db->transaction(fn () => $this->delete([$notification->id]));
+    }
+
+    /**
      * Notifications created before the date, whose emails are no longer
      * waiting (sent or failed), with their emails and receipts.
      *
