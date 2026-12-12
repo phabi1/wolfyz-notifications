@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Publishers (signed request, App\Security\Signer):
  *   POST   /notifications                    publish (App\Notification\Publisher)
+ *   DELETE /notifications?group=...          delete the notifications of a group
  *   GET    /notifications/{id}               notification and email status
  *   DELETE /notifications/{id}               delete it (and its unsent emails)
  *
@@ -93,9 +94,11 @@ final class Kernel
         }
 
         if ($path === '/notifications') {
-            self::allow($method, ['POST']);
+            self::allow($method, ['POST', 'DELETE']);
+            $key = $this->app->authenticator()->authenticate($request);
+            $controller = new PublishController($this->app);
 
-            return (new PublishController($this->app))->publish($request, $this->app->authenticator()->authenticate($request));
+            return $method === 'DELETE' ? $controller->deleteGroup($request, $key) : $controller->publish($request, $key);
         }
         if (preg_match('#^/notifications/(' . self::UUID . ')$#', $path, $m)) {
             self::allow($method, ['GET', 'DELETE']);

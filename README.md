@@ -22,12 +22,14 @@ Responses are JSON. Errors:
 |---------|-------------|
 | `POST /notifications` | publish (body below); `201`, or `200` with `"duplicate": true` when the idempotency key was already used |
 | `GET /notifications/{id}` | notification and status of its emails (notifications of the key only) |
+| `DELETE /notifications?group=…` | delete the notifications of a group published by the key (`deleted`: how many, 0 when none) |
 | `DELETE /notifications/{id}` | delete it: out of every inbox, emails not sent yet are cancelled (`cancelled_emails`); notifications of the key only |
 
 ```json
 {
   "type": "membership.request.approved",
   "idempotency_key": "membership-request-42-approved",
+  "group": "membership-request-42",
   "user": "<subject of the user on the auth server>",
   "permission": "<or: every user having this permission>",
   "title": "Adhésion validée",
@@ -53,6 +55,9 @@ Responses are JSON. Errors:
   `data`: JSON object of at most 16 KiB.
 - `email`: `to`, `subject`, and `html` and/or `text`. Attachments are limited
   to `mail.max_attachments_size` bytes in all (10 MiB), and deleted once sent.
+- `group` (optional, 191 characters among letters, digits, `. _ : -`): the
+  notifications of a group are deleted together, e.g. those of a request once
+  it is processed.
 - `idempotency_key` (optional, 191 characters): the same key publishes once;
   retry a failed request with the same key without risk of duplicates.
 

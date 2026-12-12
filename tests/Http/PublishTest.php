@@ -127,6 +127,7 @@ final class PublishTest extends TestCase
         yield 'no type' => [['user' => 'u', 'title' => 'T'], '"type" is required'];
         yield 'bad type' => [['type' => 'Bad Type', 'user' => 'u', 'title' => 'T'], '"type" must be'];
         yield 'no recipient' => [['type' => 't', 'title' => 'T'], 'Give "user"'];
+        yield 'bad group' => [['type' => 't', 'user' => 'u', 'title' => 'T', 'group' => 'a b'], '"group" must be'];
         yield 'user and permission' => [['type' => 't', 'user' => 'u', 'permission' => 'p', 'title' => 'T'], 'not both'];
         yield 'permission without title' => [['type' => 't', 'permission' => 'membership.request.edit'], '"title" is required'];
         yield 'user without title' => [['type' => 't', 'user' => 'u'], '"title" is required'];
@@ -199,6 +200,31 @@ final class PublishTest extends TestCase
         // The cancelled email is not sent
         $this->app->mailWorker()->run();
         self::assertSame([], $this->transport->sent);
+    }
+
+    public function testThePublisherDeletesAGroup(): void
+    {
+        $staff = ['permissions' => ['membership.request.edit']];
+        $new = $this->publish(['type' => 'membership.request.new', 'group' => 'membership-request-42', 'permission' => 'membership.request.edit', 'title' => 'Nouvelle']);
+        $this->publish(['type' => 'membership.request.updated', 'group' => 'membership-request-42', 'permission' => 'membership.request.edit', 'title' => 'Modifiée']);
+        $this->publish(['type' => 'membership.request.new', 'group' => 'membership-request-43', 'permission' => 'membership.request.edit', 'title' => 'Autre demande']);
+        // Same group name, another publisher: not touched
+        $this->publish(['type' => 't', 'group' => 'membership-request-42', 'permission' => 'membership.request.edit', 'title' => 'Autre éditeur'], $this->key('other'));
+        self::assertSame('membership-request-42', self::json($this->signed('GET', '/notifications/' . $new['id'], $this->key()))['group']);
+
+        $response = $this->signed('DELETE', '/notifications', $this->key(), null, [], ['group' => 'membership-request-42']);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame(['success' => true, 'deleted' => 2], self::json($response));
+        self::assertSame(
+            ['Autre éditeur', 'Autre demande'],
+            array_column(self::json($this->asUser('staff-1', 'GET', '/me/notifications', $staff))['items'], 'title'),
+        );
+
+        // Again: nothing left
+        self::assertSame(0, self::json($this->signed('DELETE', '/notifications', $this->key(), null, [], ['group' => 'membership-request-42']))['deleted']);
+        // The group is required, and signed with the query
+        self::assertSame(400, $this->signed('DELETE', '/notifications', $this->key())->getStatusCode());
+        self::assertSame(400, $this->signed('DELETE', '/notifications', $this->key(), null, [], ['group' => 'bad group'])->getStatusCode());
     }
 
     public function testHealthAndUnknownRoutes(): void

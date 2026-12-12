@@ -22,6 +22,7 @@ final class NotificationRepository
     public function create(
         int $accessKeyId,
         ?string $idempotencyKey,
+        ?string $group,
         string $type,
         ?string $userId,
         ?string $permission,
@@ -32,12 +33,13 @@ final class NotificationRepository
     ): Notification {
         $uuid = self::uuid();
         $this->db->execute(
-            'INSERT INTO notifications_notification (uuid, access_key_id, idempotency_key, type, user_id, permission, title, body, link, data, created_at)'
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO notifications_notification (uuid, access_key_id, idempotency_key, group_key, type, user_id, permission, title, body, link, data, created_at)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 $uuid,
                 $accessKeyId,
                 $idempotencyKey,
+                $group,
                 $type,
                 $userId,
                 $permission,
@@ -212,6 +214,25 @@ final class NotificationRepository
     }
 
     /**
+     * Deletes the notifications of the group published by the key.
+     *
+     * @return int notifications deleted
+     */
+    public function deleteGroup(int $accessKeyId, string $group): int
+    {
+        $ids = array_map(
+            static fn (array $row): int => (int) $row['id'],
+            $this->db->fetchAll(
+                'SELECT id FROM notifications_notification WHERE access_key_id = ? AND group_key = ?',
+                [$accessKeyId, $group],
+            ),
+        );
+        $this->db->transaction(fn () => $this->delete($ids));
+
+        return count($ids);
+    }
+
+    /**
      * Notifications created before the date, whose emails are no longer
      * waiting (sent or failed), with their emails and receipts.
      *
@@ -321,6 +342,7 @@ final class NotificationRepository
             (string) $row['uuid'],
             (int) $row['access_key_id'],
             $row['idempotency_key'] !== null ? (string) $row['idempotency_key'] : null,
+            isset($row['group_key']) ? (string) $row['group_key'] : null,
             (string) $row['type'],
             $row['user_id'] !== null ? (string) $row['user_id'] : null,
             $row['permission'] !== null ? (string) $row['permission'] : null,

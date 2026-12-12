@@ -12,6 +12,7 @@ final class Notification
         public readonly string $uuid,
         public readonly int $accessKeyId,
         public readonly ?string $idempotencyKey,
+        public readonly ?string $group,
         public readonly string $type,
         public readonly ?string $userId,
         public readonly ?string $permission,

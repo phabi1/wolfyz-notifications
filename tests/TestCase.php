@@ -87,17 +87,18 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      *
      * @param array<string, mixed>|string|null $body array: sent as JSON
      * @param array<string, string> $headers
+     * @param array<string, string> $query signed too
      */
-    protected function signed(string $method, string $path, AccessKey $key, array|string|null $body = null, array $headers = []): Response
+    protected function signed(string $method, string $path, AccessKey $key, array|string|null $body = null, array $headers = [], array $query = []): Response
     {
         $content = is_array($body) ? (string) json_encode($body) : (string) $body;
         $expires = time() + 300;
         $headers[Signer::KEY] = $key->keyId;
         $headers[Signer::EXPIRES] = (string) $expires;
-        $headers[Signer::SIGNATURE] = Signer::sign($key->secret, $method, $path, [], $content, $key->keyId, $expires);
+        $headers[Signer::SIGNATURE] = Signer::sign($key->secret, $method, $path, $query, $content, $key->keyId, $expires);
         $headers['Content-Type'] = 'application/json';
 
-        return $this->send($method, $path, $headers, $content);
+        return $this->send($method, $query ? $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : $path, $headers, $content);
     }
 
     /**

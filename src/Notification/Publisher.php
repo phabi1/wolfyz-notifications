@@ -15,6 +15,7 @@ use App\Security\AccessKey;
  *   {
  *     "type": "membership.request.approved",       required
  *     "idempotency_key": "request-42-approved",    optional, once per key
+ *     "group": "membership-request-42",           optional, deleted together
  *     "user": "<subject on the auth server>",      in-app recipient, or
  *     "permission": "membership.request.edit",     every user having it
  *     "title": "...", "body": "...",               in-app content (title
@@ -65,6 +66,11 @@ final class Publisher
             }
         }
 
+        $group = self::string($input, 'group', 191);
+        if ($group !== null && !self::isGroup($group)) {
+            throw self::invalid('group', 'letters, digits, ".", "_", ":" and "-"');
+        }
+
         $user = self::string($input, 'user', 191);
         $permission = self::string($input, 'permission', 191);
         if ($permission !== null && !preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]*$/', $permission)) {
@@ -95,8 +101,8 @@ final class Publisher
         }
 
         try {
-            return $this->db->transaction(function () use ($key, $idempotencyKey, $type, $user, $permission, $title, $body, $link, $data, $email): array {
-                $notification = $this->notifications->create($key->id, $idempotencyKey, (string) $type, $user, $permission, $title, $body, $link, $data);
+            return $this->db->transaction(function () use ($key, $idempotencyKey, $group, $type, $user, $permission, $title, $body, $link, $data, $email): array {
+                $notification = $this->notifications->create($key->id, $idempotencyKey, $group, (string) $type, $user, $permission, $title, $body, $link, $data);
                 $emails = [];
                 if ($email !== null) {
                     $emails[] = $this->emails->queue(
@@ -251,6 +257,11 @@ final class Publisher
         }
 
         return $value;
+    }
+
+    public static function isGroup(string $group): bool
+    {
+        return strlen($group) <= 191 && preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]*$/', $group) === 1;
     }
 
     private static function invalid(string $field, string $expected): ApiException

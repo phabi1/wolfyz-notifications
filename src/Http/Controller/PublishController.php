@@ -6,6 +6,7 @@ use App\Application;
 use App\Http\ApiException;
 use App\Http\Kernel;
 use App\Mail\Email;
+use App\Notification\Publisher;
 use App\Security\AccessKey;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,6 +54,7 @@ final class PublishController
             'success' => true,
             'id' => $notification->uuid,
             'type' => $notification->type,
+            'group' => $notification->group,
             'user' => $notification->userId,
             'permission' => $notification->permission,
             'read_at' => $notification->readAt?->format(DATE_ATOM),
@@ -78,6 +80,20 @@ final class PublishController
         $this->app->notifications()->deleteNotification($notification);
 
         return Kernel::json(['success' => true, 'deleted' => true, 'cancelled_emails' => $cancelled]);
+    }
+
+    /**
+     * Deletes the notifications of a group published by the key
+     * (?group=...): 200 with the number deleted, 0 when none.
+     */
+    public function deleteGroup(Request $request, AccessKey $key): Response
+    {
+        $group = $request->query->get('group');
+        if (!is_string($group) || !Publisher::isGroup($group)) {
+            throw ApiException::badRequest('InvalidGroup', '"group" is required: letters, digits, ".", "_", ":" and "-"');
+        }
+
+        return Kernel::json(['success' => true, 'deleted' => $this->app->notifications()->deleteGroup($key->id, $group)]);
     }
 
     /**
