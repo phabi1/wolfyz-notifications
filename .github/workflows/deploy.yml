@@ -68,11 +68,15 @@ jobs:
             echo "::error::SSH_USER, SSH_SERVER and FTP_SERVER_DIR secrets are required"
             exit 1
           fi
+          # Kept on the server: the .htaccess of the root (hosting, by hand;
+          # public/.htaccess is deployed: rewrite, Authorization header), the
+          # parameters, storage/ and var/ (logs of the crons)
           rsync -avz --checksum --no-perms --no-owner --no-group --delete \
             --exclude='.git*' \
-            --exclude='.htaccess' \
+            --exclude='/.htaccess' \
             --exclude='parameters.*.php' \
             --exclude='/storage' \
+            --exclude='/var' \
             --exclude='deploy.log' \
             ./ "$user@$server:$dir/"
 
