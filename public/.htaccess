@@ -2,6 +2,14 @@
     RewriteEngine On
     RewriteBase /
 
+    # HTTPS only: tokens and signed requests never in clear. Not behind a
+    # proxy that already serves HTTPS (X-Forwarded-Proto), nor for the
+    # internal names without a dot (http://notifications in Docker).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} \.
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
     # Apache does not always pass the Authorization header to PHP (always
     # under CGI/FastCGI): expose it as HTTP_AUTHORIZATION (Bearer tokens).
     RewriteCond %{HTTP:Authorization} .
