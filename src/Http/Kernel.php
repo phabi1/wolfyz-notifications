@@ -124,7 +124,7 @@ final class Kernel
         throw ApiException::notFound(sprintf('No route for %s %s', $method, $path));
     }
 
-    private function user(Request $request): string
+    private function user(Request $request): \App\Security\Reader
     {
         return $this->app->jwtAuthenticator()->authenticate($request);
     }

@@ -116,6 +116,48 @@ final class InboxTest extends TestCase
         self::assertCount(1, $this->transport->sent);
     }
 
+    public function testNotificationOfAPermissionReachesEveryUserHavingIt(): void
+    {
+        $id = $this->publish([
+            'type' => 'membership.request.new',
+            'permission' => 'membership.request.edit',
+            'title' => 'Nouvelle demande',
+            'link' => '/membership/campaign/1/requests/42',
+        ])['id'];
+        $staff = ['permissions' => ['membership.request.view', 'membership.request.edit']];
+
+        foreach (['staff-1', 'staff-2'] as $user) {
+            $json = self::json($this->asUser($user, 'GET', '/me/notifications', $staff));
+            self::assertSame(['Nouvelle demande'], array_column($json['items'], 'title'));
+            self::assertSame(1, $json['unread_count']);
+        }
+        // Not without the permission
+        self::assertSame([], self::json($this->asUser('member', 'GET', '/me/notifications', ['permissions' => ['membership.request.view']]))['items']);
+        self::assertSame(404, $this->asUser('member', 'POST', '/me/notifications/' . $id . '/read')->getStatusCode());
+
+        // Read and removed by each user on their own
+        self::assertSame(0, self::json($this->asUser('staff-1', 'POST', '/me/notifications/' . $id . '/read', $staff))['unread_count']);
+        self::assertSame(1, self::json($this->asUser('staff-2', 'GET', '/me/notifications/unread-count', $staff))['count']);
+        self::assertTrue(self::json($this->asUser('staff-1', 'GET', '/me/notifications', $staff))['items'][0]['read']);
+        self::assertSame(1, self::json($this->asUser('staff-1', 'POST', '/me/notifications/' . $id . '/unread', $staff))['unread_count']);
+
+        self::assertSame(200, $this->asUser('staff-1', 'DELETE', '/me/notifications/' . $id, $staff)->getStatusCode());
+        self::assertSame([], self::json($this->asUser('staff-1', 'GET', '/me/notifications', $staff))['items']);
+        self::assertSame(1, self::json($this->asUser('staff-2', 'GET', '/me/notifications', $staff))['unread_count']);
+
+        // Read all: the notifications of the user and those of their permissions
+        $this->notify('staff-2', 'Personnelle');
+        $json = self::json($this->asUser('staff-2', 'POST', '/me/notifications/read-all', $staff));
+        self::assertSame(2, $json['updated']);
+        self::assertSame(0, $json['unread_count']);
+        self::assertSame(0, self::json($this->asUser('staff-2', 'POST', '/me/notifications/read-all', $staff))['updated']);
+
+        // Purged with their receipts
+        $this->db->execute("UPDATE notifications_notification SET created_at = '2000-01-01 00:00:00'");
+        self::assertSame(2, $this->app->notifications()->purge(new \DateTimeImmutable('-1 day')));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) AS n FROM notifications_receipt')['n']);
+    }
+
     public function testCors(): void
     {
         $response = $this->send('OPTIONS', '/me/notifications', ['Origin' => 'https://club.test']);

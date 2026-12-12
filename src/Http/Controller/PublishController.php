@@ -37,7 +37,7 @@ final class PublishController
             'success' => true,
             'id' => $result['notification']->uuid,
             'duplicate' => $result['duplicate'],
-            'in_app' => $result['notification']->userId !== null,
+            'in_app' => $result['notification']->userId !== null || $result['notification']->permission !== null,
             'emails' => array_map(static fn (Email $email) => $email->toStatus(), $result['emails']),
         ], $result['duplicate'] ? 200 : 201);
     }
@@ -57,6 +57,7 @@ final class PublishController
             'id' => $notification->uuid,
             'type' => $notification->type,
             'user' => $notification->userId,
+            'permission' => $notification->permission,
             'read_at' => $notification->readAt?->format(DATE_ATOM),
             'created_at' => $notification->createdAt->format(DATE_ATOM),
             'emails' => array_map(

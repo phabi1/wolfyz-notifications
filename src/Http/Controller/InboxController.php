@@ -6,6 +6,7 @@ use App\Application;
 use App\Http\ApiException;
 use App\Http\Kernel;
 use App\Notification\Notification;
+use App\Security\Reader;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,7 +25,7 @@ final class InboxController
     /**
      * ?limit=20&before=<next of the previous page>&unread=1
      */
-    public function list(Request $request, string $user): Response
+    public function list(Request $request, Reader $user): Response
     {
         $limit = $request->query->getInt('limit', self::DEFAULT_LIMIT);
         $limit = max(1, min(self::MAX_LIMIT, $limit));
@@ -54,17 +55,17 @@ final class InboxController
         ]);
     }
 
-    public function unreadCount(string $user): Response
+    public function unreadCount(Reader $user): Response
     {
         return Kernel::json(['success' => true, 'count' => $this->app->notifications()->unreadCount($user)]);
     }
 
-    public function read(string $user, string $uuid, bool $read): Response
+    public function read(Reader $user, string $uuid, bool $read): Response
     {
         $notification = $this->find($user, $uuid);
         $read
-            ? $this->app->notifications()->markRead($notification)
-            : $this->app->notifications()->markUnread($notification);
+            ? $this->app->notifications()->markRead($user, $notification)
+            : $this->app->notifications()->markUnread($user, $notification);
 
         return Kernel::json([
             'success' => true,
@@ -72,16 +73,16 @@ final class InboxController
         ]);
     }
 
-    public function readAll(string $user): Response
+    public function readAll(Reader $user): Response
     {
         $updated = $this->app->notifications()->markAllRead($user);
 
-        return Kernel::json(['success' => true, 'updated' => $updated, 'unread_count' => 0]);
+        return Kernel::json(['success' => true, 'updated' => $updated, 'unread_count' => $this->app->notifications()->unreadCount($user)]);
     }
 
-    public function delete(string $user, string $uuid): Response
+    public function delete(Reader $user, string $uuid): Response
     {
-        $this->app->notifications()->removeFromInbox($this->find($user, $uuid));
+        $this->app->notifications()->removeFromInbox($user, $this->find($user, $uuid));
 
         return Kernel::json([
             'success' => true,
@@ -89,9 +90,9 @@ final class InboxController
         ]);
     }
 
-    private function find(string $user, string $uuid): Notification
+    private function find(Reader $user, string $uuid): Notification
     {
-        return $this->app->notifications()->findForUser($user, $uuid)
+        return $this->app->notifications()->findForReader($user, $uuid)
             ?? throw ApiException::notFound('No such notification');
     }
 }

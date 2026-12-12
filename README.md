@@ -28,6 +28,7 @@ Responses are JSON. Errors:
   "type": "membership.request.approved",
   "idempotency_key": "membership-request-42-approved",
   "user": "<subject of the user on the auth server>",
+  "permission": "<or: every user having this permission>",
   "title": "Adhésion validée",
   "body": "…",
   "link": "https://club.example.com/membership/requests/42",
@@ -42,8 +43,12 @@ Responses are JSON. Errors:
 }
 ```
 
-- `type` is required (`a-z 0-9 . _ -`); `user` (in-app) and/or `email`.
-- With `user`, `title` is required. `link`: http(s) URL or absolute path.
+- `type` is required (`a-z 0-9 . _ -`); `user` or `permission` (in-app),
+  and/or `email`.
+- `permission`: every user whose access token has it in its `permissions`
+  claim sees the notification, including users given the permission later;
+  each one reads and removes it on their own (`notifications_receipt`).
+- With `user` or `permission`, `title` is required. `link`: http(s) URL or absolute path.
   `data`: JSON object of at most 16 KiB.
 - `email`: `to`, `subject`, and `html` and/or `text`. Attachments are limited
   to `mail.max_attachments_size` bytes in all (10 MiB), and deleted once sent.

@@ -15,7 +15,8 @@ use App\Security\AccessKey;
  *   {
  *     "type": "membership.request.approved",       required
  *     "idempotency_key": "request-42-approved",    optional, once per key
- *     "user": "<subject on the auth server>",      in-app recipient
+ *     "user": "<subject on the auth server>",      in-app recipient, or
+ *     "permission": "membership.request.edit",     every user having it
  *     "title": "...", "body": "...",               in-app content (title
  *     "link": "https://...", "data": {...},        required with "user")
  *     "email": {                                   optional, rendered email
@@ -27,7 +28,7 @@ use App\Security\AccessKey;
  *     }
  *   }
  *
- * At least one of "user" and "email".
+ * At least one of "user" / "permission" (one of them) and "email".
  */
 final class Publisher
 {
@@ -65,7 +66,14 @@ final class Publisher
         }
 
         $user = self::string($input, 'user', 191);
-        $title = self::string($input, 'title', 255, $user !== null);
+        $permission = self::string($input, 'permission', 191);
+        if ($permission !== null && !preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]*$/', $permission)) {
+            throw self::invalid('permission', 'a permission name');
+        }
+        if ($user !== null && $permission !== null) {
+            throw ApiException::badRequest('InvalidNotification', 'Give "user" or "permission", not both');
+        }
+        $title = self::string($input, 'title', 255, $user !== null || $permission !== null);
         $body = self::string($input, 'body', self::MAX_BODY);
         $link = self::string($input, 'link', 2048);
         if ($link !== null && !preg_match('#^(https?://|/)#i', $link)) {
@@ -82,13 +90,13 @@ final class Publisher
         }
 
         $email = isset($input['email']) ? $this->email($input['email']) : null;
-        if ($user === null && $email === null) {
-            throw ApiException::badRequest('InvalidNotification', 'Give "user" (in-app), "email", or both');
+        if ($user === null && $permission === null && $email === null) {
+            throw ApiException::badRequest('InvalidNotification', 'Give "user" or "permission" (in-app), "email", or both');
         }
 
         try {
-            return $this->db->transaction(function () use ($key, $idempotencyKey, $type, $user, $title, $body, $link, $data, $email): array {
-                $notification = $this->notifications->create($key->id, $idempotencyKey, (string) $type, $user, $title, $body, $link, $data);
+            return $this->db->transaction(function () use ($key, $idempotencyKey, $type, $user, $permission, $title, $body, $link, $data, $email): array {
+                $notification = $this->notifications->create($key->id, $idempotencyKey, (string) $type, $user, $permission, $title, $body, $link, $data);
                 $emails = [];
                 if ($email !== null) {
                     $emails[] = $this->emails->queue(

@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * User of the inbox: access token of the auth server
  * ("Authorization: Bearer <token>"), as the API checks it (RS256 signature,
- * validity period, issuer, scope). The user is the subject of the token.
+ * validity period, issuer, scope). The user is the subject of the token;
+ * its "permissions" claim gives the notifications published for a permission.
  */
 final class JwtAuthenticator
 {
@@ -25,11 +26,11 @@ final class JwtAuthenticator
     }
 
     /**
-     * @return string subject of the user
+     * @return Reader subject and permissions of the user
      *
      * @throws ApiException 401 when the token is missing or not valid
      */
-    public function authenticate(Request $request): string
+    public function authenticate(Request $request): Reader
     {
         if ($this->issuer === null || $this->issuer === '') {
             error_log('[notifications] JWT: no issuer configured (security.jwt.issuer)');
@@ -59,7 +60,9 @@ final class JwtAuthenticator
             throw ApiException::accessDenied('Clients have no inbox');
         }
 
-        return $subject;
+        $permissions = $claims['permissions'] ?? [];
+
+        return new Reader($subject, is_array($permissions) ? array_values(array_filter($permissions, 'is_string')) : []);
     }
 
     /** @return array<string, mixed> */

@@ -14,6 +14,7 @@ final class Notification
         public readonly ?string $idempotencyKey,
         public readonly string $type,
         public readonly ?string $userId,
+        public readonly ?string $permission,
         public readonly ?string $title,
         public readonly ?string $body,
         public readonly ?string $link,

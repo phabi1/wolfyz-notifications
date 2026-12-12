@@ -127,6 +127,8 @@ final class PublishTest extends TestCase
         yield 'no type' => [['user' => 'u', 'title' => 'T'], '"type" is required'];
         yield 'bad type' => [['type' => 'Bad Type', 'user' => 'u', 'title' => 'T'], '"type" must be'];
         yield 'no recipient' => [['type' => 't', 'title' => 'T'], 'Give "user"'];
+        yield 'user and permission' => [['type' => 't', 'user' => 'u', 'permission' => 'p', 'title' => 'T'], 'not both'];
+        yield 'permission without title' => [['type' => 't', 'permission' => 'membership.request.edit'], '"title" is required'];
         yield 'user without title' => [['type' => 't', 'user' => 'u'], '"title" is required'];
         yield 'javascript link' => [['type' => 't', 'user' => 'u', 'title' => 'T', 'link' => 'javascript:alert(1)'], '"link" must be'];
         yield 'data list' => [['type' => 't', 'user' => 'u', 'title' => 'T', 'data' => [1, 2]], '"data" must be'];
